@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Знайди відмінності: ознаки</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f3f5f9;
+    color: #1f2937;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 720px;
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.08);
+  }
+  .progress { font-size: 14px; color: #6b7280; margin-bottom: 8px; }
+  .bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; margin-bottom: 20px; }
+  .bar span { display: block; height: 100%; width: 0; background: #0d9488; transition: width .25s; }
+
+  .images { display: flex; gap: 16px; margin-bottom: 24px; }
+  .image-box {
+    flex: 1;
+    aspect-ratio: 1 / 1;
+    max-height: 220px;
+    border-radius: 12px;
+    background: #f4f5f7;
+    display: flex;
+    align-items: center; justify-content: center;
+    overflow: hidden;
+    padding: 8px;
+  }
+  .image-box .emoji { font-size: 88px; line-height: 1; }
+  .image-box svg { width: 86%; max-width: 180px; height: auto; }
+
+  .question { margin-bottom: 20px; }
+  .question label { display: block; font-weight: 400; font-size: 17px; margin-bottom: 8px; }
+  .question label b { font-weight: 700; }
+  .question input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 16px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+  }
+  .question input:focus { outline: 2px solid #99f6e4; border-color: #0d9488; }
+
+  .nav { display: flex; justify-content: space-between; margin-top: 8px; gap: 8px; }
+  button {
+    padding: 10px 24px;
+    font-size: 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #0d9488;
+    color: #fff;
+  }
+  button:hover { background: #0f766e; }
+  button:disabled { background: #c7c9d1; cursor: not-allowed; }
+  button.secondary { background: #e5e7eb; color: #1f2937; }
+  button.secondary:hover { background: #d1d5db; }
+  button.secondary:disabled { background: #f0f1f4; color: #a0a4ad; }
+
+  .result { display: none; }
+  .result h2 { margin-top: 0; }
+  .result .item { border-top: 1px solid #e5e7eb; padding: 12px 0; }
+  .result .item h3 { margin: 0 0 6px; font-size: 16px; font-weight: 400; }
+  .result .item h3 b { font-weight: 700; }
+  .result .item p { margin: 4px 0; font-size: 15px; }
+  .result .item p.sample { color: #6b7280; }
+  .result .empty { color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="quiz">
+    <div class="progress" id="progress"></div>
+    <div class="bar"><span id="bar"></span></div>
+
+    <div class="images">
+      <div class="image-box" id="img1"></div>
+      <div class="image-box" id="img2"></div>
+    </div>
+
+    <div class="question">
+      <label id="qlabel" for="answer"></label>
+      <input type="text" id="answer" placeholder="Ваша відповідь..." autocomplete="off">
+    </div>
+
+    <div class="nav">
+      <button class="secondary" id="backBtn">← Назад</button>
+      <button id="nextBtn">Далі →</button>
+    </div>
+  </div>
+
+  <div class="result" id="result"></div>
+</div>
+
+<script>
+  /* =====================================================================
+     Малюнки
+     ===================================================================== */
+  const svgWrap = (body, vb = "0 0 100 100") =>
+    `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
+
+  // Земля — щоб було видно, що предмети стоять на одному рівні
+  const GROUND = `<rect x="0" y="94" width="100" height="6" fill="#86efac"/>`;
+
+  // ---------- високий — низький ----------
+  function tree(h) {
+    const r = 16, cy = 94 - h + r;
+    return svgWrap(GROUND + `
+      <rect x="46" y="${cy}" width="8" height="${94 - cy}" fill="#8b5a2b"/>
+      <circle cx="${50 - 10}" cy="${cy + 5}" r="11" fill="#16a34a"/>
+      <circle cx="${50 + 10}" cy="${cy + 5}" r="11" fill="#16a34a"/>
+      <circle cx="50" cy="${cy}" r="${r}" fill="#22c55e"/>`);
+  }
+
+  function tower(n) {
+    const colors = ["#ef4444", "#3b82f6", "#facc15", "#22c55e", "#a855f7", "#f97316"];
+    let s = "";
+    for (let i = 0; i < n; i++) {
+      s += `<rect x="37" y="${94 - 12 * (i + 1)}" width="26" height="12" rx="1.5"
+              fill="${colors[i % colors.length]}" stroke="rgba(0,0,0,.25)" stroke-width="1"/>`;
+    }
+    return svgWrap(GROUND + s);
+  }
+
+  function building(floors) {
+    const fh = 15, w = 40, x = 30, top = 94 - floors * fh;
+    let s = `<rect x="${x}" y="${top}" width="${w}" height="${floors * fh}" fill="#94a3b8" stroke="#64748b" stroke-width="1.5"/>
+             <rect x="${x - 2}" y="${top - 3}" width="${w + 4}" height="4" fill="#475569"/>`;
+    for (let i = 0; i < floors; i++) {
+      const y = top + i * fh + 4;
+      s += `<rect x="${x + 6}" y="${y}" width="9" height="7" fill="#fef08a"/>
+            <rect x="${x + 25}" y="${y}" width="9" height="7" fill="#fef08a"/>`;
+    }
+    s += `<rect x="${x + 16}" y="83" width="8" height="11" fill="#78350f"/>`;
+    return svgWrap(GROUND + s);
+  }
+
+  // ---------- довгий — короткий ----------
+  function pencil(L) {
+    const x = (100 - L) / 2;
+    return svgWrap(`
+      <rect x="${x}" y="44" width="6" height="12" rx="2" fill="#f9a8d4"/>
+      <rect x="${x + 6}" y="44" width="4" height="12" fill="#9ca3af"/>
+      <rect x="${x + 10}" y="44" width="${L - 22}" height="12" fill="#facc15"/>
+      <rect x="${x + 10}" y="48.5" width="${L - 22}" height="3" fill="#ca8a04" opacity=".45"/>
+      <polygon points="${x + L - 12},44 ${x + L},50 ${x + L - 12},56" fill="#f5d0a9"/>
+      <polygon points="${x + L - 4},48 ${x + L},50 ${x + L - 4},52" fill="#374151"/>`);
+  }
+
+  function rope(L) {
+    const x = (100 - L) / 2, half = L / 8;
+    let d = `M${x} 50`;
+    for (let i = 0; i < half; i++) d += ` q4 ${i % 2 ? 6 : -6} 8 0`;
+    return svgWrap(`
+      <path d="${d}" stroke="#a16207" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <circle cx="${x}" cy="50" r="4" fill="#854d0e"/>
+      <circle cx="${x + L}" cy="50" r="4" fill="#854d0e"/>`);
+  }
+
+  function train(wagons) {
+    const total = 28 + wagons * 20;
+    let x = (100 - total) / 2, s = `<rect x="0" y="77" width="100" height="2" fill="#6b7280"/>`;
+    for (let i = 0; i < wagons; i++) {
+      s += `<rect x="${x}" y="50" width="18" height="20" rx="2" fill="#3b82f6"/>
+            <rect x="${x + 3}" y="54" width="5" height="6" fill="#e0f2fe"/>
+            <rect x="${x + 10}" y="54" width="5" height="6" fill="#e0f2fe"/>
+            <rect x="${x + 18}" y="64" width="2" height="3" fill="#374151"/>
+            <circle cx="${x + 4}" cy="73" r="3.5" fill="#374151"/>
+            <circle cx="${x + 14}" cy="73" r="3.5" fill="#374151"/>`;
+      x += 20;
+    }
+    s += `<rect x="${x}" y="52" width="28" height="18" rx="2" fill="#ef4444"/>
+          <rect x="${x}" y="38" width="12" height="16" fill="#dc2626"/>
+          <rect x="${x + 3}" y="41" width="6" height="6" fill="#e0f2fe"/>
+          <rect x="${x + 19}" y="42" width="5" height="10" fill="#374151"/>
+          <circle cx="${x + 5}" cy="73" r="3.5" fill="#374151"/>
+          <circle cx="${x + 14}" cy="73" r="3.5" fill="#374151"/>
+          <circle cx="${x + 23}" cy="73" r="3.5" fill="#374151"/>`;
+    return svgWrap(s);
+  }
+
+  // ---------- широкий — вузький ----------
+  function road(w) {
+    const x = (100 - w) / 2;
+    return svgWrap(`
+      <rect x="0" y="0" width="100" height="100" rx="8" fill="#86efac"/>
+      <rect x="${x}" y="0" width="${w}" height="100" fill="#6b7280"/>
+      <line x1="50" y1="0" x2="50" y2="100" stroke="#fff" stroke-width="2" stroke-dasharray="8 6"/>`);
+  }
+
+  function river(w) {
+    const x = (100 - w) / 2;
+    return svgWrap(`
+      <rect x="0" y="0" width="100" height="100" rx="8" fill="#86efac"/>
+      <rect x="${x}" y="0" width="${w}" height="100" fill="#3b82f6"/>
+      <path d="M${x + w * 0.25} 20 q3 -3 6 0 M${x + w * 0.55} 50 q3 -3 6 0 M${x + w * 0.3} 78 q3 -3 6 0"
+            stroke="#bfdbfe" stroke-width="1.5" fill="none" stroke-linecap="round"/>`);
+  }
+
+  function wardrobe(w) {
+    const x = (100 - w) / 2, d = (w - 8) / 2;
+    return svgWrap(GROUND + `
+      <rect x="${x + 4}" y="86" width="6" height="8" fill="#6b4423"/>
+      <rect x="${x + w - 10}" y="86" width="6" height="8" fill="#6b4423"/>
+      <rect x="${x}" y="6" width="${w}" height="82" rx="3" fill="#8b5a2b"/>
+      <rect x="${x + 3}" y="10" width="${d}" height="74" rx="2" fill="#c08552"/>
+      <rect x="${x + 5 + d}" y="10" width="${d}" height="74" rx="2" fill="#c08552"/>
+      <rect x="${x + d}" y="40" width="2.5" height="12" rx="1.2" fill="#4b2e16"/>
+      <rect x="${x + 5.5 + d}" y="40" width="2.5" height="12" rx="1.2" fill="#4b2e16"/>`);
+  }
+
+  // ---------- товстий — тонкий ----------
+  // Книжка стоїть: видно корінець (ширина W = товщина), обкладинку збоку і сторінки зверху
+  function bookBox(W) {
+    const D = 44, dy = 8;                 // глибина обкладинки та нахил перспективи
+    const x = (100 - W - D) / 2, top = 16, bot = 90;
+    let pages = "";
+    for (let px = x + 2.5; px < x + W - 1.5; px += 2.5)
+      pages += `<line x1="${px}" y1="${top}" x2="${px + D}" y2="${top - dy}" stroke="#e7dcc0" stroke-width="0.8"/>`;
+    const bands = W > 12
+      ? `<rect x="${x + 4}" y="28" width="${W - 8}" height="3" fill="#facc15"/>
+         <rect x="${x + 4}" y="72" width="${W - 8}" height="3" fill="#facc15"/>
+         <rect x="${x + 6}" y="40" width="${W - 12}" height="22" rx="2" fill="#facc15" opacity=".9"/>`
+      : `<rect x="${x + 1}" y="28" width="${W - 2}" height="3" fill="#facc15"/>
+         <rect x="${x + 1}" y="72" width="${W - 2}" height="3" fill="#facc15"/>`;
+    return svgWrap(GROUND + `
+      <polygon points="${x + W},${top} ${x + W + D},${top - dy} ${x + W + D},${bot - dy} ${x + W},${bot}" fill="#3b82f6"/>
+      <polygon points="${x + W + 8},${top + 14} ${x + W + D - 8},${top + 14 - dy * .8} ${x + W + D - 8},${top + 30 - dy * .8} ${x + W + 8},${top + 30}" fill="#dbeafe"/>
+      <polygon points="${x},${top} ${x + W},${top} ${x + W + D},${top - dy} ${x + D},${top - dy}" fill="#fffbeb" stroke="#d6c9a8" stroke-width=".8"/>
+      ${pages}
+      <rect x="${x}" y="${top}" width="${W}" height="${bot - top}" fill="#1d4ed8"/>
+      ${bands}`);
+  }
+
+  // ---------- молодий — старий ----------
+  const SKIN = "#f1c27d", SKIN_OLD = "#f3d2b3";
+
+  const SVG_MAN_YOUNG = svgWrap(`
+    <path d="M12 100Q12 74 50 72Q88 74 88 100z" fill="#3b82f6"/>
+    <rect x="43" y="60" width="14" height="15" fill="${SKIN}"/>
+    <ellipse cx="29" cy="45" rx="4" ry="6" fill="${SKIN}"/>
+    <ellipse cx="71" cy="45" rx="4" ry="6" fill="${SKIN}"/>
+    <ellipse cx="50" cy="42" rx="21" ry="25" fill="${SKIN}"/>
+    <path d="M28 42Q26 12 50 12Q74 12 72 42Q70 26 58 24Q46 30 32 28Q29 34 28 42z" fill="#4b2e16"/>
+    <path d="M38 38h8M54 38h8" stroke="#4b2e16" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="42" cy="45" r="2.3" fill="#1f2937"/><circle cx="58" cy="45" r="2.3" fill="#1f2937"/>
+    <path d="M42 56Q50 62 58 56" stroke="#9a3412" stroke-width="2" fill="none" stroke-linecap="round"/>`);
+
+  const SVG_MAN_OLD = svgWrap(`
+    <path d="M12 100Q12 74 50 72Q88 74 88 100z" fill="#78716c"/>
+    <path d="M40 74L50 100L60 74" fill="#e7e5e4"/>
+    <rect x="43" y="60" width="14" height="15" fill="${SKIN_OLD}"/>
+    <ellipse cx="29" cy="45" rx="4" ry="6" fill="${SKIN_OLD}"/>
+    <ellipse cx="71" cy="45" rx="4" ry="6" fill="${SKIN_OLD}"/>
+    <ellipse cx="50" cy="42" rx="21" ry="25" fill="${SKIN_OLD}"/>
+    <ellipse cx="31" cy="34" rx="5" ry="8" fill="#e5e7eb"/>
+    <ellipse cx="69" cy="34" rx="5" ry="8" fill="#e5e7eb"/>
+    <path d="M40 24q10-3 20 0M38 29q12-3 24 0" stroke="#c49a7a" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M31 50Q31 82 50 84Q69 82 69 50Q64 62 50 62Q36 62 31 50z" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1"/>
+    <path d="M40 57Q50 52 60 57Q55 61 50 59Q45 61 40 57z" fill="#e5e7eb" stroke="#d1d5db" stroke-width="1"/>
+    <path d="M36 37q6-3 12 0M52 37q6-3 12 0" stroke="#d1d5db" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="42" cy="45" r="2" fill="#1f2937"/><circle cx="58" cy="45" r="2" fill="#1f2937"/>
+    <circle cx="42" cy="45" r="6.5" fill="none" stroke="#374151" stroke-width="1.8"/>
+    <circle cx="58" cy="45" r="6.5" fill="none" stroke="#374151" stroke-width="1.8"/>
+    <path d="M48.5 45h3" stroke="#374151" stroke-width="1.8"/>
+    <path d="M34 50l3 2M66 50l-3 2" stroke="#c49a7a" stroke-width="1.2" stroke-linecap="round"/>`);
+
+  function candle(w) {
+    const x = (100 - w) / 2;
+    return svgWrap(`
+      <ellipse cx="50" cy="92" rx="34" ry="5" fill="#cbd5e1"/>
+      <rect x="${x}" y="40" width="${w}" height="52" rx="2" fill="#fde68a" stroke="#eab308" stroke-width="1"/>
+      <line x1="50" y1="33" x2="50" y2="40" stroke="#374151" stroke-width="1.5"/>
+      <path d="M50 14c6 8 7 13 0 20-7-7-6-12 0-20z" fill="#f97316"/>
+      <path d="M50 22c3 4 3 7 0 10-3-3-3-6 0-10z" fill="#fde047"/>`);
+  }
+
+  // ---------- важкий — легкий ----------
+  const SVG_KETTLEBELL = svgWrap(`
+    <path d="M32 46C30 14 70 14 68 46" stroke="#374151" stroke-width="9" fill="none"/>
+    <circle cx="50" cy="62" r="30" fill="#374151"/>
+    <ellipse cx="38" cy="52" rx="5" ry="9" fill="#fff" opacity=".18"/>
+    <text x="50" y="68" text-anchor="middle" font-size="15" font-weight="700" fill="#fff"
+          font-family="system-ui, sans-serif">16 кг</text>`);
+
+  const SVG_FEATHER = svgWrap(`
+    <path d="M80 8C52 16 28 42 26 78c14-8 44-30 54-70z" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M44 48l12 2M38 60l12 1M54 34l12 3" stroke="#9ca3af" stroke-width="1"/>
+    <path d="M80 8C62 32 42 58 18 94" stroke="#6b7280" stroke-width="2.5" fill="none" stroke-linecap="round"/>`);
+
+  // ---------- гарячий — холодний ----------
+  const CUP_BODY = `
+    <path d="M76 44c18 0 18 28-4 28" stroke="#14b8a6" stroke-width="7" fill="none"/>
+    <path d="M22 32h56l-6 54c-1 4-4 6-8 6H36c-4 0-7-2-8-6z" fill="#14b8a6"/>`;
+  const SVG_CUP_HOT = svgWrap(CUP_BODY + `
+    <ellipse cx="50" cy="32" rx="28" ry="5" fill="#92400e"/>
+    <path d="M38 24c-6-6 6-10 0-18M50 24c-6-6 6-10 0-18M62 24c-6-6 6-10 0-18"
+          stroke="#9ca3af" stroke-width="3" fill="none" stroke-linecap="round"/>`);
+  const SVG_CUP_COLD = svgWrap(CUP_BODY + `
+    <ellipse cx="50" cy="32" rx="28" ry="5" fill="#7dd3fc"/>
+    <rect x="32" y="18" width="15" height="15" rx="2" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.5" transform="rotate(-14 39 25)"/>
+    <rect x="51" y="16" width="15" height="15" rx="2" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.5" transform="rotate(12 58 23)"/>
+    <circle cx="34" cy="55" r="1.8" fill="#e0f2fe"/><circle cx="62" cy="64" r="1.8" fill="#e0f2fe"/>
+    <circle cx="44" cy="74" r="1.5" fill="#e0f2fe"/>`);
+
+  // ---------- світлий — темний ----------
+  function chocolate(base, seg, line) {
+    let s = `<rect x="20" y="8" width="60" height="84" rx="4" fill="${base}" stroke="${line}" stroke-width="1.5"/>`;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++)
+      s += `<rect x="${25 + c * 26}" y="${13 + r * 19.5}" width="24" height="17" rx="2" fill="${seg}" stroke="${line}" stroke-width="1"/>`;
+    return svgWrap(s);
+  }
+
+  // Дівчинка: однакова, різниться лише кольором волосся
+  function girl(hair, shade) {
+    const SK = "#f1c27d";
+    return svgWrap(`
+      <path d="M26 44Q22 10 50 10Q78 10 74 44L77 80Q66 84 61 72H39Q34 84 23 80z" fill="${hair}"/>
+      <path d="M12 100Q12 74 50 72Q88 74 88 100z" fill="#14b8a6"/>
+      <rect x="43" y="60" width="14" height="15" fill="${SK}"/>
+      <ellipse cx="50" cy="42" rx="20" ry="24" fill="${SK}"/>
+      <path d="M30 40Q30 16 50 16Q70 16 70 40Q66 26 54 24Q42 30 30 40z" fill="${hair}"/>
+      <path d="M36 20Q46 16 56 20" stroke="${shade}" stroke-width="1.5" fill="none" opacity=".6"/>
+      <circle cx="42" cy="45" r="2.3" fill="#1f2937"/><circle cx="58" cy="45" r="2.3" fill="#1f2937"/>
+      <circle cx="37" cy="53" r="3.5" fill="#fca5a5" opacity=".6"/><circle cx="63" cy="53" r="3.5" fill="#fca5a5" opacity=".6"/>
+      <path d="M44 56Q50 61 56 56" stroke="#dc2626" stroke-width="2.5" fill="none" stroke-linecap="round"/>`);
+  }
+
+  function tshirt(main, dark, extra = "") {
+    return svgWrap(`
+      <path d="M34 14L20 20 6 38l14 10 6-8v50h48V40l6 8 14-10-14-18-14-6c-4 8-28 8-32 0z"
+            fill="${main}" stroke="${dark}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M34 14c4 10 28 10 32 0" stroke="${dark}" stroke-width="3" fill="none"/>${extra}`);
+  }
+
+  // ---------- сухий — мокрий ----------
+  const drop = (x, y, s = 1) =>
+    `<path d="M${x} ${y}c0 0-${4 * s} ${6 * s}-${4 * s} ${9 * s}a${4 * s} ${4 * s} 0 0 0 ${8 * s} 0c0-${3 * s}-${4 * s}-${9 * s}-${4 * s}-${9 * s}z" fill="#60a5fa"/>`;
+
+  function towel(wet) {
+    const main = wet ? "#be185d" : "#f472b6";
+    const stripe = wet ? "#9d174d" : "#fbcfe8";
+    let s = `<rect x="12" y="12" width="76" height="4" rx="2" fill="#6b7280"/>
+      <rect x="26" y="14" width="48" height="64" rx="2" fill="${main}"/>
+      <rect x="26" y="62" width="48" height="4" fill="${stripe}"/>
+      <rect x="26" y="69" width="48" height="2" fill="${stripe}"/>`;
+    if (wet) {
+      s += `<path d="M30 78v4M42 78v6M58 78v3M68 78v5" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+        ${drop(36, 82)}${drop(52, 86)}${drop(64, 81)}
+        <ellipse cx="50" cy="96" rx="26" ry="3" fill="#93c5fd"/>`;
+    }
+    return svgWrap(s);
+  }
+
+  function umbrella(wet) {
+    let s = `<path d="M50 50v34q0 9-7 9q-6 0-6-6" stroke="#374151" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M8 50Q12 12 50 10Q88 12 92 50Q85 44 78 50Q71 44 64 50Q57 44 50 50Q43 44 36 50Q29 44 22 50Q15 44 8 50z" fill="#a855f7"/>
+      <path d="M50 10v40" stroke="#7e22ce" stroke-width="1.5"/>`;
+    if (wet) {
+      s += `<g opacity=".9">${drop(30, 24, .7)}${drop(62, 20, .7)}${drop(44, 34, .7)}${drop(74, 36, .7)}</g>
+        ${drop(10, 54, .8)}${drop(90, 56, .8)}${drop(36, 58, .8)}${drop(64, 60, .8)}
+        <path d="M14 4l-3 7M30 2l-3 7M70 2l-3 7M88 4l-3 7" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>`;
+    }
+    return svgWrap(s);
+  }
+
+  // ---------- твердий — м’який ----------
+  const SVG_PILLOW = svgWrap(`
+    <path d="M14 28Q50 18 86 28Q94 50 86 72Q50 82 14 72Q6 50 14 28z" fill="#c4b5fd" stroke="#8b5cf6" stroke-width="2"/>
+    <path d="M30 40q20 8 40 0M30 60q20 -8 40 0" stroke="#a78bfa" stroke-width="1.5" fill="none"/>
+    <circle cx="50" cy="50" r="2.5" fill="#8b5cf6"/>`);
+
+  // ---------- чистий — брудний ----------
+  function plate(dirty) {
+    let s = `<circle cx="50" cy="50" r="45" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+      <circle cx="50" cy="50" r="39" fill="none" stroke="#60a5fa" stroke-width="3"/>
+      <circle cx="50" cy="50" r="29" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/>`;
+    if (dirty) {
+      s += `<path d="M34 40c6-6 16-4 18 2s-6 10-12 9-10-6-6-11z" fill="#c2410c" opacity=".6"/>
+        <path d="M56 58c5-3 12 0 11 5s-8 6-12 3-3-6 1-8z" fill="#b45309" opacity=".6"/>
+        <ellipse cx="62" cy="36" rx="5" ry="3" fill="#ca8a04" opacity=".6"/>
+        <circle cx="42" cy="62" r="1.8" fill="#92400e"/><circle cx="47" cy="66" r="1.3" fill="#92400e"/>
+        <circle cx="70" cy="48" r="1.5" fill="#92400e"/><circle cx="28" cy="54" r="1.4" fill="#65a30d"/>
+        <path d="M20 30c3 2 4 5 2 7" stroke="#b45309" stroke-width="2" fill="none" opacity=".6"/>`;
+    }
+    return svgWrap(s);
+  }
+
+  const MUD = `
+    <path d="M36 50c5-5 12-3 12 2s-6 8-10 7-6-5-2-9z" fill="#92400e" opacity=".75"/>
+    <path d="M56 68c4-3 10-1 9 3s-6 6-9 4-3-5 0-7z" fill="#78350f" opacity=".75"/>
+    <ellipse cx="62" cy="46" rx="4" ry="3" fill="#92400e" opacity=".7"/>
+    <ellipse cx="40" cy="78" rx="5" ry="3" fill="#78350f" opacity=".7"/>
+    <circle cx="16" cy="36" r="2.5" fill="#92400e" opacity=".7"/>
+    <circle cx="50" cy="60" r="1.8" fill="#78350f" opacity=".8"/>`;
+
+  // ---------- новий — старий ----------
+  function bookFront(old) {
+    if (!old) {
+      return svgWrap(`
+        <rect x="26" y="8" width="52" height="84" rx="3" fill="#2563eb"/>
+        <rect x="26" y="8" width="7" height="84" rx="2" fill="#1d4ed8"/>
+        <rect x="40" y="22" width="30" height="16" rx="2" fill="#fff"/>
+        <rect x="44" y="27" width="22" height="2.5" fill="#93c5fd"/>
+        <rect x="44" y="32" width="16" height="2.5" fill="#93c5fd"/>
+        <circle cx="55" cy="62" r="10" fill="#facc15"/>`);
+    }
+    return svgWrap(`
+      <polygon points="26,8 78,8 78,78 66,92 26,92" fill="#a8977a"/>
+      <polygon points="78,78 66,92 70,80" fill="#8a7a5e"/>
+      <rect x="26" y="8" width="7" height="84" fill="#8a7a5e"/>
+      <rect x="40" y="22" width="30" height="16" rx="2" fill="#e7e0d0"/>
+      <rect x="44" y="27" width="22" height="2.5" fill="#b8ab90"/>
+      <circle cx="55" cy="62" r="10" fill="#c9b46a" opacity=".7"/>
+      <path d="M48 8l4 10-3 6M78 40l-8 5 3 6M33 70l9 3 3 8" stroke="#6b5d45" stroke-width="1.3" fill="none"/>
+      <rect x="56" y="44" width="22" height="7" fill="#fde68a" opacity=".75" transform="rotate(-25 67 47)"/>
+      <ellipse cx="42" cy="50" rx="5" ry="4" fill="#7c6a4c" opacity=".35"/>`);
+  }
+
+  function house(old) {
+    if (!old) {
+      return svgWrap(GROUND + `
+        <rect x="20" y="46" width="60" height="48" fill="#fde68a"/>
+        <polygon points="14,48 50,14 86,48" fill="#dc2626"/>
+        <rect x="26" y="54" width="13" height="12" fill="#bae6fd" stroke="#fff" stroke-width="2"/>
+        <rect x="61" y="54" width="13" height="12" fill="#bae6fd" stroke="#fff" stroke-width="2"/>
+        <rect x="44" y="70" width="12" height="24" fill="#92400e"/>
+        <circle cx="53" cy="83" r="1.2" fill="#fde68a"/>`);
+    }
+    return svgWrap(GROUND + `
+      <rect x="20" y="46" width="60" height="48" fill="#c8c0b4"/>
+      <polygon points="14,48 50,14 86,48" fill="#78716c"/>
+      <polygon points="40,26 46,22 50,30 44,33" fill="#f4f5f7"/>
+      <polygon points="62,34 68,32 70,40 64,41" fill="#f4f5f7"/>
+      <rect x="26" y="54" width="13" height="12" fill="#374151" stroke="#a8a29e" stroke-width="2"/>
+      <path d="M27 55l6 5-3 5M33 60l5-4" stroke="#9ca3af" stroke-width="1"/>
+      <rect x="61" y="54" width="13" height="12" fill="#374151"/>
+      <rect x="59" y="56" width="17" height="3" fill="#a16207" transform="rotate(-12 67 57)"/>
+      <rect x="59" y="61" width="17" height="3" fill="#a16207" transform="rotate(10 67 62)"/>
+      <rect x="44" y="70" width="12" height="24" fill="#57534e" transform="rotate(4 50 82)"/>
+      <path d="M24 72l5 4-2 5 4 4M74 76l-4 3 2 5M52 48l-3 5 3 4" stroke="#78716c" stroke-width="1.2" fill="none"/>
+      <path d="M22 94l2-6 2 6M78 94l1-7 2 7M34 94l1-5 2 5" stroke="#65a30d" stroke-width="1.5" fill="none"/>`);
+  }
+
+  /* =====================================================================
+     Ознаки та пари предметів
+     same: один і той самий предмет на двох картинках (A має ознаку a, B — ознаку b)
+     інакше: два різні предмети (A має ознаку a, B — ознаку b)
+     g: m — чоловічий, f — жіночий, n — середній
+     ===================================================================== */
+  const PROPS = [
+    { a: "високий", b: "низький", variants: [
+      { same: true, name: "дерево",         g: "n", A: tree(90),     B: tree(40) },
+      { same: true, name: "вежа з кубиків", g: "f", A: tower(6),     B: tower(2) },
+      { same: true, name: "будинок",        g: "m", A: building(5),  B: building(1) }
+    ]},
+    { a: "довгий", b: "короткий", variants: [
+      { same: true, name: "олівець",  g: "m", A: pencil(90), B: pencil(32) },
+      { same: true, name: "мотузка",  g: "f", A: rope(88),   B: rope(24) },
+      { same: true, name: "потяг",    g: "m", A: train(3),   B: train(1) }
+    ]},
+    { a: "широкий", b: "вузький", variants: [
+      { same: true, name: "дорога", g: "f", A: road(72),     B: road(18) },
+      { same: true, name: "річка",  g: "f", A: river(64),    B: river(12) },
+      { same: true, name: "шафа",   g: "f", A: wardrobe(84), B: wardrobe(34) }
+    ]},
+    { a: "товстий", b: "тонкий", variants: [
+      { same: true, name: "книжка", g: "f", A: bookBox(30), B: bookBox(6) },
+      { same: true, name: "свічка", g: "f", A: candle(40),   B: candle(10) }
+    ]},
+    { a: "важкий", b: "легкий", variants: [
+      { A: { name: "Гиря",   gen: "гирі",   g: "f", svg: SVG_KETTLEBELL },
+        B: { name: "Пір’їна", gen: "пір’їни", g: "f", svg: SVG_FEATHER } },
+      { A: { name: "Камінь", gen: "каменя", g: "m", emoji: "🪨" },
+        B: { name: "Повітряна кулька", gen: "повітряної кульки", g: "f", emoji: "🎈" } },
+      { A: { name: "Слон",   gen: "слона",  g: "m", emoji: "🐘" },
+        B: { name: "Метелик", gen: "метелика", g: "m", emoji: "🦋" } }
+    ]},
+    { a: "гарячий", b: "холодний", variants: [
+      { same: true, name: "чашка", g: "f", A: SVG_CUP_HOT, B: SVG_CUP_COLD },
+      { A: { name: "Вогонь", gen: "вогню", g: "m", emoji: "🔥" },
+        B: { name: "Кубик льоду", gen: "кубика льоду", g: "m", emoji: "🧊" } },
+      { A: { name: "Сонце", gen: "сонця", g: "n", emoji: "☀️" },
+        B: { name: "Сніжинка", gen: "сніжинки", g: "f", emoji: "❄️" } }
+    ]},
+    { a: "світлий", b: "темний", variants: [
+      { same: true, name: "шоколадка", g: "f",
+        A: chocolate("#f3e2c1", "#fbeedd", "#e2c99a"), B: chocolate("#3b1f0e", "#5a3218", "#24120a") },
+      { same: true, name: "волосся",   g: "n", A: girl("#f7d774", "#d4a72c"), B: girl("#2b1a10", "#000"),
+        question: () => `Чим ${VERB} волосся лівої дівчинки від волосся правої?`,
+        sample: (l, r) => `У лівої дівчинки волосся ${adj(l, "n")}, а в правої — ${adj(r, "n")}.` },
+      { same: true, name: "футболка",  g: "f", A: tshirt("#fef3c7", "#d6c08a"), B: tshirt("#1e293b", "#0f172a") }
+    ]},
+    { a: "сухий", b: "мокрий", variants: [
+      { same: true, name: "рушник",     g: "m", A: towel(false),    B: towel(true) },
+      { same: true, name: "парасолька", g: "f", A: umbrella(false), B: umbrella(true) }
+    ]},
+    { a: "твердий", b: "м’який", variants: [
+      { A: { name: "Цеглина", gen: "цеглини", g: "f", emoji: "🧱" },
+        B: { name: "Подушка", gen: "подушки", g: "f", svg: SVG_PILLOW } },
+      { A: { name: "Молоток", gen: "молотка", g: "m", emoji: "🔨" },
+        B: { name: "Іграшковий ведмедик", gen: "іграшкового ведмедика", g: "m", emoji: "🧸" } }
+    ]},
+    { a: "чистий", b: "брудний", variants: [
+      { same: true, name: "тарілка",  g: "f", A: plate(false), B: plate(true) },
+      { same: true, name: "футболка", g: "f", A: tshirt("#ffffff", "#cbd5e1"), B: tshirt("#ffffff", "#cbd5e1", MUD) }
+    ]},
+    { a: "новий", b: "старий", variants: [
+      { same: true, name: "книжка",  g: "f", A: bookFront(false), B: bookFront(true) },
+      { same: true, name: "будинок", g: "m", A: house(false),     B: house(true) }
+    ]},
+    { a: "молодий", b: "старий", variants: [
+      { same: true, name: "чоловік", g: "m", A: SVG_MAN_YOUNG,   B: SVG_MAN_OLD },
+      { same: true, name: "жінка",   g: "f", A: { emoji: "👩" }, B: { emoji: "👵" } }
+    ]}
+  ];
+
+  /* =====================================================================
+     Створення питань: по одному на кожну пару ознак
+     ===================================================================== */
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  const LEFT      = { m: "лівий",   f: "ліва",   n: "ліве" };
+  const RIGHT     = { m: "правого", f: "правої", n: "правого" };
+  const RIGHT_NOM = { m: "правий",  f: "права",  n: "праве" };
+  const ENDING    = { m: "ий", f: "а", n: "е" };
+
+  const adj = (word, g) => word.slice(0, -2) + ENDING[g];
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const asPic = x => typeof x === "string" ? { svg: x } : x;
+  const VERB = "<b>відрізняється</b>";
+
+  const names = v => v.same ? [v.name] : [v.A.name.toLowerCase(), v.B.name.toLowerCase()];
+
+  function build(prop, v) {
+    const flip = Math.random() < 0.5;
+    const [L, R, adjL, adjR] = flip ? [v.B, v.A, prop.b, prop.a] : [v.A, v.B, prop.a, prop.b];
+    if (v.question) {
+      return { left: asPic(L), right: asPic(R), question: v.question(), sample: v.sample(adjL, adjR) };
+    }
+    if (v.same) {
+      const g = v.g;
+      return {
+        left: asPic(L), right: asPic(R),
+        question: `Чим ${VERB} ${LEFT[g]} ${v.name} від ${RIGHT[g]}?`,
+        sample: `${cap(LEFT[g])} ${v.name} ${adj(adjL, g)}, а ${RIGHT_NOM[g]} — ${adj(adjR, g)}.`
+      };
+    }
+    return {
+      left: L, right: R,
+      question: `Чим ${VERB} ${L.name.toLowerCase()} від ${R.gen}?`,
+      sample: `${L.name} ${adj(adjL, L.g)}, а ${R.name.toLowerCase()} — ${adj(adjR, R.g)}.`
+    };
+  }
+
+  // Предмет не повторюється в одному наборі (наприклад, книжка лише один раз)
+  function makeQuestions() {
+    const used = new Set();
+    const qs = [];
+    for (const prop of shuffle(PROPS.slice())) {
+      const options = shuffle(prop.variants.slice());
+      const v = options.find(o => names(o).every(n => !used.has(n))) || options[0];
+      names(v).forEach(n => used.add(n));
+      qs.push(build(prop, v));
+    }
+    return qs;
+  }
+
+  /* =====================================================================
+     Сторінка
+     ===================================================================== */
+  const items = makeQuestions();
+  const answers = items.map(() => "");
+  let current = 0;
+
+  const $ = id => document.getElementById(id);
+
+  function renderImage(box, t) {
+    if (t.svg) box.innerHTML = t.svg;
+    else box.innerHTML = `<div class="emoji" aria-hidden="true">${t.emoji}</div>`;
+  }
+
+  function show() {
+    const it = items[current];
+    $("progress").textContent = `Питання ${current + 1} з ${items.length}`;
+    $("bar").style.width = ((current + 1) / items.length * 100) + "%";
+
+    renderImage($("img1"), it.left);
+    renderImage($("img2"), it.right);
+
+    $("qlabel").innerHTML = it.question;
+    $("answer").value = answers[current];
+
+    $("backBtn").disabled = current === 0;
+    $("nextBtn").textContent = current === items.length - 1 ? "Завершити ✓" : "Далі →";
+  }
+
+  function save() { answers[current] = $("answer").value; }
+
+  function esc(s) {
+    return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function showResult() {
+    const html = items.map((it, i) => {
+      const a = answers[i].trim();
+      return `<div class="item">
+        <h3>${i + 1}. ${it.question}</h3>
+        <p><b>Відповідь:</b> ${a ? esc(a) : '<span class="empty">без відповіді</span>'}</p>
+        <p class="sample">Зразок: ${it.sample}</p>
+      </div>`;
+    }).join("");
+    $("result").innerHTML = `<h2>Ваші відповіді</h2>${html}
+      <div class="nav">
+        <button class="secondary" id="editBtn">← Повернутися</button>
+        <button id="newBtn">Нові питання ↻</button>
+      </div>`;
+    $("quiz").style.display = "none";
+    $("result").style.display = "block";
+    $("editBtn").onclick = () => {
+      $("result").style.display = "none";
+      $("quiz").style.display = "block";
+      show();
+    };
+    $("newBtn").onclick = () => location.reload();
+  }
+
+  $("backBtn").onclick = () => {
+    save();
+    if (current > 0) { current--; show(); }
+  };
+
+  $("nextBtn").onclick = () => {
+    save();
+    if (current < items.length - 1) { current++; show(); }
+    else showResult();
+  };
+
+  $("answer").addEventListener("keydown", e => {
+    if (e.key === "Enter") $("nextBtn").click();
+  });
+
+  show();
+</script>
+</body>
+</html>
