@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перед і після</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clear, encouraging — a learner's practice sheet
+   IDEA: a strip of cards in a row; перед points left, після points right
+   PICTURE: each question shows the known word and an arrow to the empty card
+   COLOUR/TYPE: white ground, blue for перед, orange for після; Golos Text
+   LAYOUT: one centred column of question cards, score at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#15171c);--card:light-dark(#fff,#1f232b);--ink:light-dark(#1b1e24,#eef0f4);--soft:light-dark(#6a7180,#a3aab8);--line:light-dark(#e2e5ec,#333946);--before:light-dark(#1f6fd1,#6aa8ff);--beforeBg:light-dark(#e6f0fc,#1c2c45);--after:light-dark(#d9620c,#ffa25c);--afterBg:light-dark(#fdeee2,#45301f);--ok:light-dark(#1d8a4c,#5fd394);--okBg:light-dark(#e3f5ea,#183326);--bad:light-dark(#c62f2f,#ff8080);--badBg:light-dark(#fbe7e7,#3d1f1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) 16px 64px}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--soft);margin:0 0 24px}
+.key{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+.key div{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;font-weight:600;font-size:20px}
+.key .b{background:var(--beforeBg);color:var(--before)}
+.key .a{background:var(--afterBg);color:var(--after)}
+.key svg{width:44px;height:22px;flex:none}
+</style>
+<h1>Перед і після</h1>
+<p class="lead">Прочитай питання і напиши відповідь одним словом. Натисни «Перевірити» або Enter.</p>
+<div class="key" aria-label="Підказка">
+  <div class="b"><svg viewBox="0 0 44 22" aria-hidden="true"><path d="M42 11H6M14 3L4 11l10 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>перед</div>
+  <div class="a">після<svg viewBox="0 0 44 22" aria-hidden="true"><path d="M2 11h36M30 3l10 8-10 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div>
+
+<style>
+.prog{display:flex;align-items:center;gap:14px;margin-bottom:14px;font-weight:600;color:var(--soft)}
+.bar{flex:1;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);border-radius:99px;transition:width .3s}
+.q{display:none;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px clamp(16px,3vw,24px) 20px;margin-bottom:16px;transition:border-color .2s}
+.q.cur{display:block;animation:in .3s ease-out}
+@keyframes in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.next{display:none;margin-top:6px;background:var(--ok);color:#fff}
+.q.ok .next{display:inline-block}
+.q.ok{border-color:var(--ok)}
+.q.bad{border-color:var(--bad)}
+.hint{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.num{font-weight:800;color:var(--soft);font-size:15px}
+.arrows{display:flex;gap:8px}
+.arrows span{display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-weight:600;font-size:15px;opacity:.35}
+.arrows svg{width:30px;height:16px}
+.arrows .b{background:var(--beforeBg);color:var(--before)}
+.arrows .a{background:var(--afterBg);color:var(--after)}
+.arrows .on{opacity:1;outline:2px solid currentColor}
+.strip{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 14px}
+.tile{min-width:120px;padding:12px 14px;border-radius:14px;text-align:center;font-weight:800;font-size:20px;background:var(--bg);border:2px solid var(--line)}
+.tile.blank{border-style:dashed;color:var(--soft)}
+.q.ok .tile.blank{border-style:solid;border-color:var(--ok);color:var(--ok);background:var(--okBg)}
+.strip svg{width:54px;height:26px;flex:none}
+.strip.b svg{color:var(--before)}.strip.a svg{color:var(--after)}
+.text{font-size:22px;font-weight:600;margin:0 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row input{flex:1 1 200px;font-size:20px;padding:10px 14px;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.row input:focus-visible{outline:3px solid var(--before);outline-offset:1px}
+.btn{min-height:50px;padding:0 20px;border-radius:12px;border:0;background:var(--ink);color:var(--card);font-weight:600;cursor:pointer}
+.btn:focus-visible,.ghost:focus-visible{outline:3px solid var(--before);outline-offset:2px}
+.ghost{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--soft);cursor:pointer;font-size:15px;font-weight:600}
+.fb{margin:10px 0 0;font-weight:600;min-height:1.5em}
+.q.ok .fb{color:var(--ok)}.q.bad .fb{color:var(--bad)}
+.q.ok input{border-color:var(--ok);background:var(--okBg)}
+.q.bad input{border-color:var(--bad);background:var(--badBg)}
+.seq{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}
+.seq.show{display:flex}
+.seq span{padding:4px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:15px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:480px){.tile{min-width:0;flex:1;font-size:18px}.strip svg{width:38px}.text{font-size:20px}}
+</style>
+<div class="prog" id="prog"><span id="pt">Питання 1 з 10</span><div class="bar"><i id="pb"></i></div></div>
+<div id="list"></div>
+
+<style>
+.end{display:none;background:var(--okBg);border:2px solid var(--ok);border-radius:20px;padding:28px clamp(16px,3vw,28px);text-align:center}
+.end.cur{display:block;animation:in .3s ease-out}
+.end h2{font-size:36px;line-height:1.1;margin:0 0 10px;color:var(--ok)}
+.end p{font-size:20px;margin:0 0 6px}
+.end b{font-size:28px}
+.end .btn{margin-top:16px}
+</style>
+<section class="end" id="end">
+  <h2>Молодець!</h2>
+  <p>Усі 10 питань виконано.</p>
+  <p>З першої спроби: <b id="first">0</b> з 10</p>
+  <button class="btn" id="reset" type="button">Почати знову</button>
+</section>
+
+</div>
+<script>
+{
+const L='<svg viewBox="0 0 54 26" aria-hidden="true"><path d="M52 13H7M17 4L5 13l12 9" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const R='<svg viewBox="0 0 54 26" aria-hidden="true"><path d="M2 13h45M37 4l12 9-12 9" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SL='<svg viewBox="0 0 30 16" aria-hidden="true"><path d="M28 8H5M11 2L3 8l8 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SR='<svg viewBox="0 0 30 16" aria-hidden="true"><path d="M2 8h23M19 2l8 6-8 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SEQ={
+  day:['понеділок','вівторок','середа','четвер','пʼятниця','субота','неділя'],
+  month:['січень','лютий','березень','квітень','травень','червень','липень','серпень','вересень','жовтень','листопад','грудень'],
+  season:['зима','весна','літо','осінь']
+};
+const SEQNAME={day:'дні тижня',month:'місяці',season:'пори року'};
+const Q=[
+  {t:'Який день після суботи?',k:'субота',d:'a',s:'day',ans:'неділя'},
+  {t:'Який місяць після квітня?',k:'квітень',d:'a',s:'month',ans:'травень'},
+  {t:'Яка пора року перед весною?',k:'весна',d:'b',s:'season',ans:'зима'},
+  {t:'Який день перед пʼятницею?',k:'пʼятниця',d:'b',s:'day',ans:'четвер'},
+  {t:'Який місяць перед березнем?',k:'березень',d:'b',s:'month',ans:'лютий'},
+  {t:'Яка пора року після літа?',k:'літо',d:'a',s:'season',ans:'осінь'},
+  {t:'Який день після середи?',k:'середа',d:'a',s:'day',ans:'четвер'},
+  {t:'Який місяць після грудня?',k:'грудень',d:'a',s:'month',ans:'січень'},
+  {t:'Який день перед понеділком?',k:'понеділок',d:'b',s:'day',ans:'неділя'},
+  {t:'Яка пора року перед осінню?',k:'осінь',d:'b',s:'season',ans:'літо'}
+];
+const norm=v=>v.trim().toLowerCase().replace(/[’'`ʼ"]/g,'ʼ').replace(/\s+/g,' ').replace(/[.!?]$/,'');
+const list=document.getElementById('list');
+list.innerHTML=Q.map((q,i)=>{
+  const tiles=q.d==='a'
+    ?`<div class="tile">${q.k}</div>${R}<div class="tile blank" id="bl${i}">?</div>`
+    :`<div class="tile blank" id="bl${i}">?</div>${L}<div class="tile">${q.k}</div>`;
+  return `<section class="q" id="q${i}">
+    <div class="hint">
+      <span class="num">Питання ${i+1}</span>
+      <div class="arrows" aria-label="Підказка">
+        <span class="b${q.d==='b'?' on':''}">${SL}перед</span>
+        <span class="a${q.d==='a'?' on':''}">після${SR}</span>
+      </div>
+    </div>
+    <div class="strip ${q.d}">${tiles}</div>
+    <p class="text">${q.t}</p>
+    <form class="row" data-i="${i}" autocomplete="off">
+      <input id="in${i}" type="text" inputmode="text" autocapitalize="none" spellcheck="false" aria-label="Відповідь на питання ${i+1}" placeholder="Напиши відповідь">
+      <button class="btn" type="submit">Перевірити</button>
+    </form>
+    <p class="fb" id="fb${i}" aria-live="polite"></p>
+    <button class="btn next" type="button" data-next="${i}">${i<Q.length-1?'Далі →':'Готово →'}</button>
+    <div class="tools"><button class="ghost" type="button" data-seq="${i}">Показати ${SEQNAME[q.s]}</button></div>
+    <div class="seq" id="sq${i}">${SEQ[q.s].map(w=>`<span>${w}</span>`).join('')}</div>
+  </section>`;
+}).join('');
+
+const done=new Set(),missed=new Set();
+let cur=0;
+const prog=document.getElementById('prog'),pt=document.getElementById('pt'),pb=document.getElementById('pb'),end=document.getElementById('end');
+const show=i=>{
+  cur=i;
+  document.querySelectorAll('.q.cur').forEach(c=>c.classList.remove('cur'));
+  pb.style.width=(done.size/Q.length*100)+'%';
+  if(i>=Q.length){
+    prog.style.display='none';
+    document.getElementById('first').textContent=Q.length-missed.size;
+    end.classList.add('cur');document.getElementById('reset').focus();return;
+  }
+  prog.style.display='';end.classList.remove('cur');
+  pt.textContent='Питання '+(i+1)+' з '+Q.length;
+  document.getElementById('q'+i).classList.add('cur');
+  document.getElementById('in'+i).focus();
+};
+const upd=()=>{pb.style.width=(done.size/Q.length*100)+'%';};
+
+list.addEventListener('submit',e=>{
+  e.preventDefault();
+  const i=+e.target.dataset.i,q=Q[i];
+  const inp=document.getElementById('in'+i),fb=document.getElementById('fb'+i),card=document.getElementById('q'+i);
+  if(done.has(i)){show(i+1);return;}
+  const v=norm(inp.value);
+  if(!v){fb.textContent='Напиши відповідь.';card.classList.remove('ok','bad');inp.focus();return;}
+  if(v===norm(q.ans)){
+    card.classList.add('ok');card.classList.remove('bad');
+    fb.textContent='Правильно! '+(q.d==='a'?'Після':'Перед')+' — '+q.ans+'.';
+    document.getElementById('bl'+i).textContent=q.ans;
+    inp.readOnly=true;done.add(i);upd();
+    card.querySelector('.next').focus();
+  }else{
+    missed.add(i);
+    card.classList.add('bad');card.classList.remove('ok');
+    fb.textContent='Ще раз. Подивись на стрілку: '+(q.d==='a'?'після — вправо.':'перед — вліво.');
+    inp.select();
+  }
+});
+list.addEventListener('click',e=>{
+  const n=e.target.closest('[data-next]');if(n){show(+n.dataset.next+1);return;}
+  const b=e.target.closest('[data-seq]');if(!b)return;
+  const s=document.getElementById('sq'+b.dataset.seq);
+  const on=s.classList.toggle('show');
+  b.textContent=(on?'Сховати ':'Показати ')+SEQNAME[Q[+b.dataset.seq].s];
+});
+document.getElementById('reset').addEventListener('click',()=>{
+  done.clear();missed.clear();
+  Q.forEach((q,i)=>{
+    const c=document.getElementById('q'+i);c.classList.remove('ok','bad');
+    const inp=document.getElementById('in'+i);inp.value='';inp.readOnly=false;
+    document.getElementById('fb'+i).textContent='';
+    document.getElementById('bl'+i).textContent='?';
+  });
+  window.scrollTo({top:0});show(0);
+});
+show(0);
+}
+</script>
+</body>
+</html>
