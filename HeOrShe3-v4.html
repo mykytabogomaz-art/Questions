@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Хто це — він чи вона? (6)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one calm column, one question per screen: text card, question, answer field, steady footer. */
+:root {
+  --bg: #e9eef2;
+  --card: #ffffff;
+  --ink: #14263a;
+  --muted: #5a6b7c;
+  --line: #cdd7e0;
+  --accent: #0f6e78;
+  --accent-ink: #ffffff;
+  --good: #1f7a45;
+  --good-bg: #dff2e6;
+  --hint: #8a5a00;
+  --hint-bg: #ffe9b3;
+  --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --font-body: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101a24; --card: #1a2733; --ink: #e8eef4; --muted: #9fb0c0; --line: #33475a;
+    --accent: #4fb8c4; --accent-ink: #06222a;
+    --good: #7fd6a0; --good-bg: #173a27; --hint: #ffd27a; --hint-bg: #4a3a12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101a24; --card: #1a2733; --ink: #e8eef4; --muted: #9fb0c0; --line: #33475a;
+  --accent: #4fb8c4; --accent-ink: #06222a;
+  --good: #7fd6a0; --good-bg: #173a27; --hint: #ffd27a; --hint-bg: #4a3a12;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 18px; line-height: 1.5;
+}
+main {
+  max-width: 620px; margin: 0 auto; padding: 20px 16px 40px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+header { display: flex; flex-direction: column; gap: 10px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin: 0; text-wrap: balance; }
+.progress { display: flex; align-items: center; gap: 12px; }
+.count { font-family: var(--font-display); font-weight: 500; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dots { display: flex; gap: 5px; flex: 1; }
+.dots span { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.dots span.done { background: var(--good); }
+.dots span.now { background: var(--accent); }
+.story {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px; font-size: 23px; line-height: 1.55; margin: 0;
+}
+.story span { border-radius: 6px; padding: 0 2px; }
+.show-hint .story span { background: var(--hint-bg); box-shadow: 0 0 0 2px var(--hint-bg); font-weight: 600; }
+.question { font-size: 22px; font-weight: 600; margin: 0; text-wrap: balance; }
+form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+label { font-size: 16px; color: var(--muted); }
+input[type="text"] {
+  font: inherit; font-size: 22px; color: var(--ink); background: var(--card);
+  border: 2px solid var(--accent); border-radius: 14px;
+  min-height: 60px; padding: 12px 18px; width: 100%;
+}
+input[type="text"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+input[type="text"].right { background: var(--good-bg); border-color: var(--good); color: var(--good); font-weight: 600; }
+input[type="text"]:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+button {
+  font: inherit; cursor: pointer; border-radius: 14px; border: 0;
+  min-height: 60px; padding: 12px 18px; text-align: center;
+  background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 600;
+}
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button[hidden] { display: none; }
+.feedback { min-height: 58px; font-size: 19px; margin: 0; display: flex; align-items: center; }
+.feedback.good { color: var(--good); font-weight: 600; }
+.feedback.hint { color: var(--hint); }
+.result { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; }
+.result .big { font-family: var(--font-display); font-weight: 600; font-size: 40px; font-variant-numeric: tabular-nums; margin: 0; }
+.result p { margin: 0; }
+.qnote { font-size: 17px; color: var(--hint); margin: 0; }
+.qnote:empty { display: none; }
+form .question { color: var(--ink); }
+input[type="text"].wrong { border-color: var(--hint); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// q = question starting with "Хто"; a = answer shown at the end; ok = stems that make the answer right; no = stems of the wrong answer.
+var QUESTIONS = [
+  { t: "<span>Мама</span> і <span>Данило</span> готували обід. <span>Вона</span> варила суп, а <span>він</span> різав хліб.",
+    q: "Хто різав хліб?", a: "Данило", ok: ["данил"], no: ["мам"] },
+  { t: "<span>Вчитель</span> і <span>Оля</span> були в класі. <span>Він</span> ставив оцінки, а <span>вона</span> відповідала біля дошки.",
+    q: "Хто відповідав біля дошки?", a: "Оля", ok: ["оля", "олі", "олю", "олею"], no: ["вчител"] },
+  { t: "<span>Бджоляр</span> і <span>дівчинка</span> ходили на пасіку. <span>Він</span> ніс мед, а <span>вона</span> несла квіти.",
+    q: "Хто ніс мед?", a: "Бджоляр", ok: ["бджол"], no: ["дівчин"] },
+  { t: "<span>Тато</span> і <span>Соня</span> працювали на подвір'ї. <span>Він</span> фарбував паркан, а <span>вона</span> мила щітки.",
+    q: "Хто фарбував паркан?", a: "Тато", ok: ["тат"], no: ["сон"] },
+  { t: "<span>Продавець</span> і <span>Ліза</span> були на ринку. <span>Вона</span> вибирала яблука, а <span>він</span> зважував їх.",
+    q: "Хто зважував яблука?", a: "Продавець", ok: ["продав"], no: ["ліз"] },
+  { t: "<span>Капітан</span> і <span>пасажирка</span> стояли на палубі. <span>Він</span> дивився в бінокль, а <span>вона</span> робила фото.",
+    q: "Хто робив фото?", a: "Пасажирка", ok: ["пасажир"], no: ["капітан"] },
+  { t: "<span>Маша</span> і <span>Єгор</span> гралися на пляжі. <span>Вона</span> будувала замок з піску, а <span>він</span> копав рів.",
+    q: "Хто копав рів?", a: "Єгор", ok: ["єгор"], no: ["маш"] },
+  { t: "<span>Бабуся</span> і <span>онук</span> сиділи вдома. <span>Він</span> грав на піаніно, а <span>вона</span> слухала музику.",
+    q: "Хто грав на піаніно?", a: "Онук", ok: ["онук"], no: ["бабус", "бабц", "баба"] },
+  { t: "<span>Художниця</span> і <span>охоронець</span> були в музеї. <span>Вона</span> малювала портрет, а <span>він</span> стежив за порядком.",
+    q: "Хто малював портрет?", a: "Художниця", ok: ["художниц"], no: ["охорон"] },
+  { t: "<span>Сестра</span> і <span>Іван</span> прибирали кухню. <span>Вона</span> мила посуд, а <span>він</span> виносив сміття.",
+    q: "Хто виносив сміття?", a: "Іван", ok: ["іван"], no: ["сестр"] }
+];
+var MAX_TRIES = 3;
+
+var app = document.getElementById("app");
+var index = 0, firstTry = 0, tries = 0;
+
+function el(tag, cls, html) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function normalize(s) {
+  return s.toLowerCase().replace(/[ʼ’`']/g, "'").replace(/[^a-zа-яіїєґ' ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function hasAny(text, stems) {
+  for (var i = 0; i < stems.length; i++) if (text.indexOf(stems[i]) !== -1) return true;
+  return false;
+}
+
+function header() {
+  var h = el("header");
+  h.appendChild(el("h1", "", "Хто це: він чи вона?"));
+  var p = el("div", "progress");
+  var dots = el("div", "dots");
+  for (var i = 0; i < QUESTIONS.length; i++) {
+    dots.appendChild(el("span", i < index ? "done" : (i === index ? "now" : "")));
+  }
+  p.appendChild(dots);
+  p.appendChild(el("div", "count", Math.min(index + 1, QUESTIONS.length) + " з " + QUESTIONS.length));
+  h.appendChild(p);
+  return h;
+}
+
+function showQuestion() {
+  var item = QUESTIONS[index];
+  tries = 0;
+  app.innerHTML = "";
+  app.className = "";
+  app.appendChild(header());
+  app.appendChild(el("p", "story", item.t));
+
+  var form = el("form");
+  form.noValidate = true;
+  var qLabel = el("label", "question", item.q);
+  qLabel.htmlFor = "answer0";
+  form.appendChild(qLabel);
+  var input = el("input");
+  input.type = "text";
+  input.id = "answer0";
+  input.lang = "uk";
+  input.autocomplete = "off";
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("autocorrect", "off");
+  input.spellcheck = false;
+  input.setAttribute("enterkeyhint", "done");
+  form.appendChild(input);
+  var note = el("p", "qnote");
+  note.setAttribute("aria-live", "polite");
+  form.appendChild(note);
+  var check = el("button", "", "Перевірити");
+  check.type = "submit";
+  form.appendChild(check);
+
+  function isRight(value) {
+    var v = normalize(value);
+    return hasAny(v, item.ok) && !hasAny(v, item.no);
+  }
+
+  var feedback = el("p", "feedback");
+  feedback.setAttribute("aria-live", "polite");
+  var next = el("button", "", index === QUESTIONS.length - 1 ? "Показати результат" : "Далі");
+  next.type = "button";
+  next.hidden = true;
+  next.onclick = function () { index++; index < QUESTIONS.length ? showQuestion() : showResult(); };
+
+  function finish() {
+    check.hidden = true;
+    app.className = "show-hint";
+    next.hidden = false;
+    next.focus();
+  }
+
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    if (!normalize(input.value)) {
+      feedback.className = "feedback hint";
+      feedback.textContent = "Напиши відповідь.";
+      input.focus();
+      return;
+    }
+    if (isRight(input.value)) {
+      if (tries === 0) firstTry++;
+      input.className = "right"; input.disabled = true; note.textContent = "";
+      feedback.className = "feedback good";
+      feedback.textContent = "Правильно!";
+      finish();
+      return;
+    }
+    tries++;
+    app.className = "show-hint";
+    input.className = "wrong";
+    feedback.className = "feedback hint";
+    if (tries >= MAX_TRIES) {
+      input.value = item.a;
+      input.className = "";
+      input.disabled = true;
+      note.textContent = "Відповідь: " + item.a + ".";
+      feedback.textContent = "Подивись на правильну відповідь.";
+      finish();
+    } else {
+      note.textContent = "Подивись у текст ще раз.";
+      feedback.textContent = "Подивись на жовті слова і спробуй ще раз.";
+      input.select();
+    }
+  };
+
+  app.appendChild(form);
+  app.appendChild(feedback);
+  app.appendChild(next);
+  input.focus();
+}
+
+function showResult() {
+  app.innerHTML = "";
+  app.className = "";
+  app.appendChild(header());
+  var r = el("div", "result");
+  r.appendChild(el("p", "", "Правильно з першого разу:"));
+  r.appendChild(el("p", "big", firstTry + " з " + QUESTIONS.length));
+  r.appendChild(el("p", "", firstTry === QUESTIONS.length ? "Усі відповіді правильні. Чудова робота!" : "Ти дійшов до кінця. Можна спробувати ще раз."));
+  var again = el("button", "", "Почати ще раз");
+  again.type = "button";
+  again.onclick = function () { index = 0; firstTry = 0; showQuestion(); };
+  r.appendChild(again);
+  app.appendChild(r);
+}
+
+showQuestion();
+</script>
+</body>
+</html>
